@@ -135,7 +135,7 @@
      DEMO BACKEND (localStorage)
      ===================================================================== */
   function demoBackend() {
-    const KEY = "ptd-demo-db-v4";
+    const KEY = "ptd-demo-db-v5";
     const SKEY = "ptd-demo-session";
     let db;
     /* Shared demo: when served by server.mjs on the clinic's Wi-Fi, every device (reception, doctors, TV, patients' phones)
@@ -312,7 +312,7 @@
       const impProc = new Set(db.procedures.filter((p) => p.code === "IMPLANT").map((p) => p.id));
       db.implant_records ||= [];
       db.treatment_items.filter((i) => impProc.has(i.procedure_id) && i.sessions_done > 0 && !db.implant_records.some((r) => r.item_id === i.id)).forEach((i, n) => {
-        const b = [["Dentis", "SQ"], ["Mono Implant", "Mono"], ["Dentis", "OneQ-SL"]][n % 3];
+        const b = [["Mono Implant", "Mono"], ["Osstem", "TS III"], ["MegaGen", "AnyRidge"]][n % 3];
         db.implant_records.push({ id: uid(), clinic_id: db.clinic.id, patient_id: i.patient_id, item_id: i.id, tooth: i.tooth, brand: b[0], system: b[1], diameter: [4.0, 4.5, 3.7][n % 3], length: [10, 11.5, 8.5][n % 3],
           lot: "L" + (240000 + n * 137).toString(), ref: "", torque: 35, notes: "", doctor_id: i.doctor_id, placed_at: (i.created_at || nowIso()).slice(0, 10), token: token(), created_at: i.created_at || nowIso() });
         changed = true;

@@ -363,8 +363,7 @@
   };
   // implant brands for the Implant Passport. paytekht: true = supplied by Paytekht (shown as "genuine, traceable")
   const IMPLANT_BRANDS = [
-    { key: "dentis", name: "Dentis", paytekht: true, systems: ["SQ", "OneQ-SL", "Dentis s-Clean"] },
-    { key: "mono", name: "Mono Implant", paytekht: true, systems: ["Mono", "Mono Narrow"] },
+    { key: "mono", name: "Mono Implant", paytekht: false, systems: ["Mono", "Mono Narrow"] },
     { key: "osstem", name: "Osstem", paytekht: false, systems: ["TS III", "SS III"] },
     { key: "megagen", name: "MegaGen", paytekht: false, systems: ["AnyRidge", "AnyOne"] },
     { key: "straumann", name: "Straumann", paytekht: false, systems: ["BLT", "TL"] },
