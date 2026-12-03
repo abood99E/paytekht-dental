@@ -78,7 +78,16 @@
         remove(id) { return this.call({ action: "delete", id }); },
       },
       platform: {
-        async clinics() { return ok(await sb.from("clinics").select("*").order("created_at", { ascending: false })); },
+        // Paytekht console: clinics with their owner login (supabase/05_platform.sql) and account issuing (functions/platform-admin)
+        async clinics() { return ok(await sb.rpc("platform_clinics")); },
+        async call(body) {
+          const { data, error } = await sb.functions.invoke("platform-admin", { body });
+          if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw err(m); }
+          return data;
+        },
+        createClinic(v) { return this.call({ action: "create_clinic", ...v }); },
+        resetOwner(clinic_id, password) { return this.call({ action: "reset_owner", clinic_id, password }); },
+        setOwnerEmail(clinic_id, email) { return this.call({ action: "set_owner_email", clinic_id, email }); },
         async counts() {
           const p = ok(await sb.from("profiles").select("clinic_id,is_active"));
           return p.reduce((m, r) => ((m[r.clinic_id] = (m[r.clinic_id] || 0) + (r.is_active ? 1 : 0)), m), {});

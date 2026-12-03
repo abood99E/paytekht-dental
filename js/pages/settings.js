@@ -263,27 +263,109 @@
     $("[data-reset]", el)?.addEventListener("click", async () => { if (await UI.confirm(L("ترجع كل البيانات التجريبية للبداية؟", "Reset all demo data?"), { danger: true })) { DB.reset(); location.reload(); } });
   }
 
-  /* ======================= PLATFORM (Paytekht staff) ======================= */
+  /* ======================= PLATFORM (Paytekht staff) =======================
+     Paytekht sells the system: clinics never self-register. Here Paytekht issues each clinic's owner login,
+     sets the plan and paid period, extends, suspends, and resets the owner's password. */
+  const genPassword = () => {
+    const A = "ABCDEFGHJKLMNPQRSTUVWXYZ", a = "abcdefghijkmnpqrstuvwxyz", d = "23456789", all = A + a + d;
+    const r = (set) => set[crypto.getRandomValues(new Uint32Array(1))[0] % set.length];
+    return [r(A), r(a), r(d), ...Array.from({ length: 7 }, () => r(all))].sort(() => crypto.getRandomValues(new Uint8Array(1))[0] - 128).join("");
+  };
+  const appURL = () => location.href.split("#")[0];
+  const credText = (c) => L(
+    `مرحباً ${c.owner_name || ""}،\nتم تفعيل نظام Paytekht Dental لعيادة ${c.clinic}.\n\nرابط الدخول: ${appURL()}\nالبريد: ${c.email}\nكلمة المرور: ${c.password}\n\nبعد الدخول تكدر تضيف أطباءك وموظفيك من الإعدادات ← الموظفين والصلاحيات.\nبايتخت`,
+    `Hello ${c.owner_name || ""},\nPaytekht Dental is now active for ${c.clinic}.\n\nSign in: ${appURL()}\nEmail: ${c.email}\nPassword: ${c.password}\n\nAfter signing in, add your doctors and staff from Settings → Staff & permissions.\nPaytekht`);
+  function credModal(c) {
+    const text = credText(c);
+    const md = UI.modal({
+      title: L("بيانات دخول العيادة", "Clinic login details"), size: "md",
+      body: `<div class="cred-card">
+          <div class="cred-row"><span>${L("العيادة", "Clinic")}</span><b>${esc(c.clinic)}</b></div>
+          <div class="cred-row"><span>${L("رابط الدخول", "Sign-in link")}</span><b class="ltr">${esc(appURL())}</b></div>
+          <div class="cred-row"><span>${L("البريد", "Email")}</span><b class="ltr">${esc(c.email)}</b></div>
+          <div class="cred-row"><span>${L("كلمة المرور", "Password")}</span><b class="ltr cred-pw">${esc(c.password)}</b></div>
+        </div>
+        <p class="muted sm">${L("هذي آخر مرة تنعرض كلمة المرور — انسخها أو ابعثها هسه. إذا ضاعت تكدر تسوي وحدة جديدة من القائمة.", "This is the only time the password is shown — copy or send it now. You can issue a new one from the list later.")}</p>`,
+      foot: `<button class="btn ghost" data-close>${L("تم", "Done")}</button><button class="btn" data-copy>${icon("copy")}${L("نسخ الرسالة", "Copy message")}</button>
+        ${c.phone ? `<a class="btn primary" target="_blank" rel="noopener" href="${D().waLink(c.phone, text)}">${icon("whatsapp")}${L("إرسال واتساب", "Send on WhatsApp")}</a>` : ""}`,
+    });
+    md.$("[data-copy]").addEventListener("click", async () => { try { await navigator.clipboard.writeText(text); UI.toast(L("تم النسخ", "Copied")); } catch { UI.toast(text); } });
+  }
+  function clinicForm(done) {
+    const pw = genPassword();
+    const md = UI.modal({
+      title: L("عيادة جديدة", "New clinic"), size: "md",
+      body: `<form class="form-grid" id="cf">
+        ${UI.field(L("اسم العيادة / المجمع", "Clinic / complex name"), `<input class="input" name="clinic" required autofocus>`, "full")}
+        ${UI.field(L("اسم المدير", "Owner name"), `<input class="input" name="owner_name" placeholder="${L("د. …", "Dr. …")}">`)}
+        ${UI.field(L("هاتف المدير (للواتساب)", "Owner phone (WhatsApp)"), `<input class="input ltr" name="phone" inputmode="tel" placeholder="07xx xxx xxxx">`)}
+        ${UI.field(L("بريد الدخول", "Login email"), `<input class="input ltr" type="email" name="email" required placeholder="clinic@example.com">`)}
+        ${UI.field(L("كلمة المرور", "Password"), `<div class="input-btn"><input class="input ltr" name="password" value="${pw}" minlength="8" required><button type="button" class="icon-btn" data-gen title="${L("كلمة جديدة", "New password")}">${icon("repeat")}</button></div>`)}
+        ${UI.field(L("الباقة", "Plan"), `<select class="input" name="plan">${UI.options(Object.entries(PLANS).map(([k, v]) => [k, L(...v)]), "trial")}</select>`)}
+        ${UI.field(L("مدة التفعيل", "Active for"), `<select class="input" name="days">${UI.options([[14, L("14 يوم (تجربة)", "14 days (trial)")], [30, L("شهر", "1 month")], [90, L("3 أشهر", "3 months")], [180, L("6 أشهر", "6 months")], [365, L("سنة", "1 year")]], 14)}</select>`)}
+      </form>
+      <p class="muted sm">${L("تنضاف للعيادة كراسي ومخزن وكل الإجراءات والبروتوكولات جاهزة. المدير يضيف موظفينه بنفسه حسب عدد مقاعد الباقة.", "The clinic starts with chairs, a store and all procedures & protocols. The owner adds their own staff, up to the plan's seats.")}</p>`,
+      foot: `<button class="btn ghost" data-close>${L("إلغاء", "Cancel")}</button><button class="btn primary" data-ok>${icon("check")}${L("إنشاء العيادة والحساب", "Create clinic & login")}</button>`,
+    });
+    md.$("[data-gen]").addEventListener("click", () => (md.$("[name=password]").value = genPassword()));
+    md.$("[data-ok]").addEventListener("click", async (e) => {
+      const v = UI.formData(md.$("#cf"));
+      if (v.clinic.length < 2) return md.$("[name=clinic]").focus();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return md.$("[name=email]").focus();
+      if (v.password.length < 8) return md.$("[name=password]").focus();
+      e.currentTarget.disabled = true;
+      try {
+        await DB.platform.createClinic({ ...v, days: Number(v.days) });
+        md.close(); done(); credModal(v);
+      } catch (x) {
+        e.currentTarget.disabled = false;
+        if (/email_exists/.test(x.message)) UI.toast(L("هذا البريد مستخدم لحساب ثاني.", "This email already has an account."), "err"); else UI.fail(x);
+      }
+    });
+  }
+
   route("/platform", async () => {
     if (!App.me?.platform) return App.mount(UI.empty(L("للمشرفين فقط", "Admins only")));
     const m = App.mount(App.header(L("إدارة بايتخت — العيادات المشتركة", "Paytekht console — subscribed clinics")) + UI.skeleton(5));
+    let M = [];
     const load = async () => {
-      const [clinics, counts] = await Promise.all([DB.platform.clinics(), DB.platform.counts()]);
+      const clinics = await DB.platform.clinics(); M = clinics;
       const now = Date.now(), active = clinics.filter((c) => c.status === "active" && new Date(c.paid_until) > now);
-      m.innerHTML = App.header(L("إدارة بايتخت", "Paytekht console"), `${clinics.length} ${L("عيادة", "clinics")} · ${active.length} ${L("فعّالة", "active")}`) + `
-        <div class="card flush"><div class="table-wrap"><table class="table"><thead><tr><th>${L("العيادة", "Clinic")}</th><th>${L("الهاتف", "Phone")}</th><th>${L("المستخدمين", "Users")}</th><th>${L("الباقة", "Plan")}</th><th>${L("فعّال لغاية", "Paid until")}</th><th>${L("الحالة", "Status")}</th><th></th></tr></thead>
-        <tbody>${clinics.map((c) => { const d = Math.ceil((new Date(c.paid_until) - now) / 86400000); return `<tr><td><b>${esc(c.name)}</b><div class="muted sm">${UI.dateShort(c.created_at)}</div></td><td class="ltr">${esc(c.phone)}</td><td class="num">${counts[c.id] || 0}</td>
+      const expiring = active.filter((c) => new Date(c.paid_until) - now < 7 * 86400000);
+      const users = clinics.reduce((s, c) => s + (c.users || 0), 0);
+      m.innerHTML = App.header(L("إدارة بايتخت", "Paytekht console"), L("إنت تصدر حسابات العيادات — كل عيادة يدخل مديرها بالحساب اللي تنطيه، وهو يضيف موظفينه.", "You issue each clinic's login; its owner then adds their own staff."),
+        `<button class="btn primary" data-new>${icon("plus")}${L("عيادة جديدة", "New clinic")}</button>`) + `
+        <div class="kpis">
+          <div class="kpi"><div class="kpi-ic">${icon("building")}</div><div><span>${L("العيادات", "Clinics")}</span><b class="num">${clinics.length}</b></div></div>
+          <div class="kpi good"><div class="kpi-ic">${icon("check")}</div><div><span>${L("فعّالة", "Active")}</span><b class="num">${active.length}</b></div></div>
+          <div class="kpi ${expiring.length ? "warn" : ""}"><div class="kpi-ic">${icon("clock")}</div><div><span>${L("تنتهي خلال 7 أيام", "Expiring in 7 days")}</span><b class="num">${expiring.length}</b></div></div>
+          <div class="kpi"><div class="kpi-ic">${icon("users")}</div><div><span>${L("المستخدمين", "Users")}</span><b class="num">${users}</b></div></div>
+        </div>
+        ${clinics.length ? `<div class="card flush"><div class="table-wrap"><table class="table"><thead><tr><th>${L("العيادة", "Clinic")}</th><th>${L("حساب المدير", "Owner login")}</th><th>${L("المستخدمين", "Users")}</th><th>${L("الباقة", "Plan")}</th><th>${L("فعّال لغاية", "Paid until")}</th><th>${L("الحالة", "Status")}</th><th></th></tr></thead>
+        <tbody>${clinics.map((c) => { const d = Math.ceil((new Date(c.paid_until) - now) / 86400000); return `<tr>
+          <td><b>${esc(c.name)}</b><div class="muted sm">${esc(c.owner_name || "")}${c.phone ? ` · <span class="ltr">${esc(c.phone)}</span>` : ""}</div></td>
+          <td class="ltr">${esc(c.owner_email || "—")}</td>
+          <td class="num">${c.users || 0}</td>
           <td><select class="input sm" data-plan="${c.id}">${UI.options(Object.entries(PLANS).map(([k, v]) => [k, L(...v)]), c.plan)}</select></td>
           <td class="${d <= 0 ? "bad-t" : d <= 7 ? "warn-t" : ""}">${UI.dateShort(c.paid_until)} <span class="muted">(${d})</span></td>
           <td>${c.status === "active" ? UI.pill(L("فعّال", "Active"), "ok") : UI.pill(L("موقوف", "Suspended"), "bad")}</td>
-          <td class="end nowrap"><button class="btn sm" data-ext="${c.id}:30">+30</button><button class="btn sm" data-ext="${c.id}:365">+365</button><button class="btn sm ghost" data-susp="${c.id}">${c.status === "active" ? L("إيقاف", "Suspend") : L("تفعيل", "Activate")}</button></td></tr>`; }).join("")}</tbody></table></div></div>`;
-      M = clinics;
+          <td class="end nowrap"><button class="btn sm" data-ext="${c.id}:30">+30</button><button class="btn sm" data-ext="${c.id}:365">+365</button>
+            <button class="btn sm ghost" data-pw="${c.id}" title="${L("كلمة مرور جديدة للمدير", "New owner password")}">${icon("lock")}</button>
+            <button class="btn sm ghost" data-susp="${c.id}">${c.status === "active" ? L("إيقاف", "Suspend") : L("تفعيل", "Activate")}</button></td></tr>`; }).join("")}</tbody></table></div></div>`
+        : `<section class="card">${UI.empty(L("ماكو عيادات بعد", "No clinics yet"), L("اضغط «عيادة جديدة» وسوّ أول حساب لعميل.", "Press “New clinic” to issue the first account."), `<button class="btn primary" data-new>${icon("plus")}${L("عيادة جديدة", "New clinic")}</button>`)}</section>`}`;
     };
-    let M = [];
+    on(m, "click", "[data-new]", () => clinicForm(load));
     on(m, "click", "[data-ext]", async (e, b) => { const [id, d] = b.dataset.ext.split(":"); const c = M.find((x) => x.id === id); const base = Math.max(Date.now(), new Date(c.paid_until).getTime());
       try { await DB.platform.update(id, { paid_until: new Date(base + Number(d) * 86400000).toISOString(), status: "active" }); UI.toast(L("تم التمديد", "Extended")); load(); } catch (x) { UI.fail(x); } });
-    on(m, "click", "[data-susp]", async (e, b) => { const c = M.find((x) => x.id === b.dataset.susp); try { await DB.platform.update(c.id, { status: c.status === "active" ? "suspended" : "active" }); load(); } catch (x) { UI.fail(x); } });
+    on(m, "click", "[data-susp]", async (e, b) => { const c = M.find((x) => x.id === b.dataset.susp);
+      if (c.status === "active" && !(await UI.confirm(L(`توقف عيادة ${c.name}؟ يصير النظام عندهم للقراءة فقط.`, `Suspend ${c.name}? They become read-only.`), { danger: true }))) return;
+      try { await DB.platform.update(c.id, { status: c.status === "active" ? "suspended" : "active" }); load(); } catch (x) { UI.fail(x); } });
     on(m, "change", "[data-plan]", async (e, s) => { try { await DB.platform.update(s.dataset.plan, { plan: s.value }); UI.toast(L("تم", "Done")); } catch (x) { UI.fail(x); } });
+    on(m, "click", "[data-pw]", async (e, b) => { const c = M.find((x) => x.id === b.dataset.pw);
+      if (!(await UI.confirm(L(`تسوي كلمة مرور جديدة لمدير ${c.name}؟ القديمة تبطل.`, `Issue a new password for ${c.name}'s owner? The old one stops working.`)))) return;
+      const pw = genPassword();
+      try { await DB.platform.resetOwner(c.id, pw); credModal({ clinic: c.name, owner_name: c.owner_name, email: c.owner_email, password: pw, phone: c.phone }); } catch (x) { UI.fail(x); } });
+    App.pageRefresh = null;
     await load().catch(UI.fail);
   });
 })();

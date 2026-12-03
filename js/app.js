@@ -59,7 +59,8 @@
     if (!me) return showAuth("login");
     if (!me.profile?.clinic_id) {
       if (me.platform) { App.me = me; return startShell(); }
-      return showAuth("finish");
+      await DB.auth.signOut();
+      return showAuth("login", L("هذا الحساب غير مرتبط بعيادة. تواصل مع بايتخت.", "This account isn't linked to a clinic. Contact Paytekht."));
     }
     if (me.profile.is_active === false) { await DB.auth.signOut(); return showAuth("login", L("هذا الحساب موقوف. راجع مدير العيادة.", "This account is disabled. Contact your clinic owner.")); }
     App.me = me; App.clinic = me.clinic; UI.setCurrency(me.clinic?.currency);
@@ -99,7 +100,7 @@
               <p class="form-err" id="auth-err">${esc(msg)}</p>
               <button class="btn primary block lg" type="submit">${L("دخول", "Sign in")}</button>
             </form>
-            ${demo ? "" : `<p class="auth-switch">${L("عيادة جديدة؟", "New clinic?")} <a href="#" data-mode="signup">${L("سجّل عيادتك — 14 يوم مجاناً", "Register — 14 days free")}</a></p>`}`
+            ${demo ? "" : `<p class="auth-switch">${L("الحسابات تصدرها بايتخت لكل عيادة مشتركة. للاشتراك أو استرجاع الدخول تواصل مع بايتخت.", "Accounts are issued by Paytekht to each subscribed clinic. To subscribe or recover access, contact Paytekht.")}</p>`}`
           : `
             <h2>${mode === "finish" ? L("أكمل تسجيل عيادتك", "Finish setting up your clinic") : L("تسجيل عيادة جديدة", "Register a new clinic")}</h2>
             <p class="muted">${L("تبدأ بفترة تجريبية 14 يوم. بعدها تضيف أطباءك وموظفينك من الإعدادات.", "Starts with a 14-day trial. Add your doctors and staff from Settings.")}</p>
