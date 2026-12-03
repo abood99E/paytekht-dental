@@ -7,5 +7,7 @@ window.PTD_CONFIG = {
   SUPABASE_ANON_KEY: "YOUR-ANON-PUBLIC-KEY",
   // Web Push for "it's your turn" alerts on patients' phones (see supabase/functions/queue-push). Optional.
   VAPID_PUBLIC_KEY: "",
+  // Paytekht sales WhatsApp for one-tap supply orders from Inventory → Forecast (e.g. "9647xxxxxxxxx"). Empty = copy the order instead.
+  PAYTEKHT_ORDER_PHONE: "",
   APP_VERSION: "1.0.0",
 };

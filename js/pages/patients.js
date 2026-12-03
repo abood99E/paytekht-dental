@@ -130,8 +130,9 @@
         DB.list("appointments", { eq: { patient_id: id }, order: "-starts_at" }), DB.list("tooth_conditions", { eq: { patient_id: id }, order: "created_at" }),
         App.can("labs.view") ? DB.list("lab_orders", { eq: { patient_id: id }, order: "-created_at" }) : [],
       ]);
+      const implants = await DB.list("implant_records", { eq: { patient_id: id }, order: "tooth" }).catch(() => []);
       if (!p) { m.innerHTML = UI.empty(L("المريض غير موجود", "Patient not found")); return; }
-      S = { p, plans, items, visits, payments, appts, conds, labs, led: D().ledger({ plans, items, payments }) };
+      S = { p, plans, items, visits, payments, appts, conds, labs, implants, led: D().ledger({ plans, items, payments }) };
       render();
     };
     function render() {
@@ -188,6 +189,7 @@
             ${p.notes ? `<div><dt>${L("ملاحظات", "Notes")}</dt><dd>${esc(p.notes)}</dd></div>` : ""}
           </dl></section>
         <div class="stack">
+          ${Pages.implantSection ? Pages.implantSection(S) : ""}
           <section class="card"><header class="card-head"><h2>${L("علاجات مفتوحة", "Open treatments")}</h2><a class="link" href="#/patients/${p.id}/plans">${L("الخطط", "Plans")}</a></header>
             ${open.length ? `<div class="mini-list">${open.map((i) => itemMini(i)).join("")}</div>` : `<p class="muted">${L("ماكو علاجات مفتوحة.", "No open treatments.")}</p>`}</section>
           <section class="card"><header class="card-head"><h2>${L("المواعيد القادمة", "Upcoming")}</h2></header>
@@ -310,6 +312,7 @@
     on(m, "click", "[data-plan-print]", (e, b) => printPlan(S, b.dataset.planPrint));
     on(m, "click", "[data-item-add]", (e, b) => itemForm({ plan_id: b.dataset.itemAdd, patient_id: id }, load));
     on(m, "click", "[data-item-edit]", (e, b) => itemForm(S.items.find((x) => x.id === b.dataset.itemEdit), load));
+    Pages.wireImplants && Pages.wireImplants(m, () => S, load);
     on(m, "click", "[data-item-session]", (e, b) => Pages.sessionFlow({ item: S.items.find((x) => x.id === b.dataset.itemSession), onDone: load }));
     on(m, "click", "[data-receipt]", (e, b) => printReceipt(S, b.dataset.receipt));
     on(m, "click", "[data-statement]", () => printStatement(S));

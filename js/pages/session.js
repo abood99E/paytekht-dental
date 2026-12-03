@@ -144,7 +144,10 @@
         UI.toast(r.done ? L("تم إنهاء العلاج وتحديث مخطط الأسنان", "Treatment complete — chart updated") : L(`تم تسجيل الجلسة ${sessionNo}`, `Session ${sessionNo} recorded`));
         const pay = () => { if (r.done && App.can("payment.write")) Pages.paymentForm({ patient_id: patient.id }, onDone); };   // nudge: what this patient still owes
         // after-care for this procedure, ready to send on WhatsApp in one tap
-        if (!Pages.postOp(patient, proc, pay)) setTimeout(pay, 300);
+        // implants: issue the Implant Passport (brand, size, LOT) right after the surgery session
+        const needPassport = proc?.code === "IMPLANT" && sessionNo === 1 && Pages.implantForm && !(await DB.list("implant_records", { eq: { item_id: item.id } }).catch(() => [])).length;
+        const next = needPassport ? () => Pages.implantForm(patient, item, () => {}) : pay;
+        if (!Pages.postOp(patient, proc, next)) setTimeout(next, 300);
         onDone && onDone();
       } catch (x) { btn.disabled = false; UI.fail(x); }
     });

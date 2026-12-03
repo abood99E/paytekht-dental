@@ -15,6 +15,7 @@
       await App.refreshRefs();
       const moves = await DB.list("stock_moves", { order: "-at" });
       S = { moves, lv: D().stockLevels(moves) };
+      if (Pages.stockForecast) S.F = await Pages.stockForecast(moves, S.lv).catch(() => null);
       render();
     };
     function render() {
@@ -33,8 +34,8 @@
           <div class="kpi"><div class="kpi-ic">${icon("tooth")}</div><div><span>${L("استهلاك هذا الشهر", "Used this month")}</span><b class="num">${money(usedMonth)}</b></div></div>` : ""}
           <a href="#/inventory?f=low" class="kpi ${low.length ? "warn" : ""}"><div class="kpi-ic">${icon("alert")}</div><div><span>${L("قاربت تنفد", "Low stock")}</span><b class="num">${low.length}</b></div></a>
         </div>
-        <nav class="tabs inline">${[["stock", L("الأرصدة", "Stock levels")], ["moves", L("الحركات", "Movements")], ["usage", L("الاستهلاك حسب الطبيب", "Usage by doctor")]].map(([k, l]) => `<a href="#" data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</a>`).join("")}</nav>
-        <div id="inv-body">${st.tab === "moves" ? movesTab() : st.tab === "usage" ? usageTab() : stockTab()}</div>`;
+        <nav class="tabs inline">${[["stock", L("الأرصدة", "Stock levels")], ["forecast", L("التوقع والطلب", "Forecast & order")], ["moves", L("الحركات", "Movements")], ["usage", L("الاستهلاك حسب الطبيب", "Usage by doctor")]].map(([k, l]) => `<a href="#" data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</a>`).join("")}</nav>
+        <div id="inv-body">${st.tab === "forecast" ? (S.F ? Pages.forecastTab(S.F) : UI.skeleton(6)) : st.tab === "moves" ? movesTab() : st.tab === "usage" ? usageTab() : stockTab()}</div>`;
     }
     function stockTab() {
       const { lv } = S, w = App.can("inventory.write") && App.writable();
@@ -85,6 +86,7 @@
     }
 
     /* --- actions --- */
+    Pages.wireForecast && Pages.wireForecast(m, () => S && S.F);
     on(m, "click", "[data-tab]", (e, a) => { e.preventDefault(); st.tab = a.dataset.tab; render(); });
     on(m, "input", "#iq", (e, i) => { st.q = i.value; clearTimeout(st.t); st.t = setTimeout(() => { $("#inv-body", m).innerHTML = st.tab === "moves" ? movesTab() : stockTab(); const n = $("#iq", m); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 150); });
     on(m, "click", "[data-f]", (e, b) => { st.filter = b.dataset.f; render(); });

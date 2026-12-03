@@ -361,6 +361,17 @@
       s("إذا صار جرح أو ألم راجعنا للتعديل.", "Come in for an adjustment if it rubs or hurts."),
     ] },
   };
-  root.PTD_CATALOG = { PROCEDURES, SUPPLIES, CATEGORIES, CONDITIONS, MEDICAL, EXPENSE_CATEGORIES, RX, NOTE_TEMPLATES, CONSENTS, POSTOP };
+  // implant brands for the Implant Passport. paytekht: true = supplied by Paytekht (shown as "genuine, traceable")
+  const IMPLANT_BRANDS = [
+    { key: "dentis", name: "Dentis", paytekht: true, systems: ["SQ", "OneQ-SL", "Dentis s-Clean"] },
+    { key: "mono", name: "Mono Implant", paytekht: true, systems: ["Mono", "Mono Narrow"] },
+    { key: "osstem", name: "Osstem", paytekht: false, systems: ["TS III", "SS III"] },
+    { key: "megagen", name: "MegaGen", paytekht: false, systems: ["AnyRidge", "AnyOne"] },
+    { key: "straumann", name: "Straumann", paytekht: false, systems: ["BLT", "TL"] },
+    { key: "other", name: "Other", paytekht: false, systems: [] },
+  ];
+  const IMPLANT_D = [3.0, 3.3, 3.5, 3.7, 4.0, 4.3, 4.5, 5.0, 5.5, 6.0];
+  const IMPLANT_L = [6, 7, 8, 8.5, 10, 11.5, 12, 13, 14, 16];
+  root.PTD_CATALOG = { PROCEDURES, SUPPLIES, CATEGORIES, CONDITIONS, MEDICAL, EXPENSE_CATEGORIES, RX, NOTE_TEMPLATES, CONSENTS, POSTOP, IMPLANT_BRANDS, IMPLANT_D, IMPLANT_L };
   if (typeof module !== "undefined") module.exports = root.PTD_CATALOG;
 })(typeof window !== "undefined" ? window : globalThis);

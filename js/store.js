@@ -126,6 +126,7 @@
         rate: (token, stars, note) => sb.rpc("pub_ticket_rate", { p_token: token, p_stars: stars, p_note: note || "" }).then(ok),
         leave: (token) => sb.rpc("pub_ticket_leave", { p_token: token }).then(ok),
         vapid: () => C.VAPID_PUBLIC_KEY || "",
+        implant: (token) => sb.rpc("pub_implant", { p_token: token }).then(ok),
       },
     };
   }
@@ -225,9 +226,10 @@
       recurring_expenses: { active: true, note: "", day_of_month: 1, last_period: "" }, installments: { note: "", plan_id: null },
       suppliers: { phone: "", contact: "", notes: "" }, purchase_orders: { status: "draft", items: [], total: 0, notes: "", supplier_id: null, ordered_at: null, received_at: null },
       stock_requests: { status: "pending", items: [], note: "", decided_by: null, decided_at: null },
+      implant_records: { item_id: null, tooth: null, brand: "", system: "", diameter: null, length: null, lot: "", ref: "", torque: null, notes: "", doctor_id: null },
       queue_tickets: { status: "waiting", doctor_id: null, appointment_id: null, patient_id: null, chair_id: null, called_at: null, call_count: 0, seated_at: null, done_at: null, rating: null, feedback: "", push: null, source: "desk", phone: "", name: "" },
     };
-    const AUTO = { patients: "created_at", appointments: "created_at", treatment_plans: "created_at", treatment_items: "created_at", visits: "created_at", payments: "paid_at", stock_moves: "at", expenses: "created_at", lab_orders: "created_at", tooth_conditions: "created_at", perio_exams: "created_at", clinical_notes: "created_at", prescriptions: "created_at", attachments: "created_at", consents: "created_at", messages: "created_at", recurring_expenses: "created_at", cash_closes: "created_at", installments: "created_at", doctor_payouts: "created_at", suppliers: "created_at", purchase_orders: "created_at", stock_requests: "created_at", message_templates: "created_at", queue_tickets: "created_at" };
+    const AUTO = { patients: "created_at", appointments: "created_at", treatment_plans: "created_at", treatment_items: "created_at", visits: "created_at", payments: "paid_at", stock_moves: "at", expenses: "created_at", lab_orders: "created_at", tooth_conditions: "created_at", perio_exams: "created_at", clinical_notes: "created_at", prescriptions: "created_at", attachments: "created_at", consents: "created_at", messages: "created_at", recurring_expenses: "created_at", cash_closes: "created_at", installments: "created_at", doctor_payouts: "created_at", suppliers: "created_at", purchase_orders: "created_at", stock_requests: "created_at", message_templates: "created_at", queue_tickets: "created_at", implant_records: "created_at" };
     const delay = () => new Promise((r) => setTimeout(r, 0));
     const cleanPerms = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k, v]) => window.PTD_PERMS.ALL.includes(k) && typeof v === "boolean"));
 
@@ -257,6 +259,7 @@
       if (t === "appointments" || t === "payments" || t === "expenses" || t === "stock_moves") r[t === "appointments" ? "created_by" : t === "payments" ? "received_by" : "by_user"] ??= meUser().id;
       const BY = { perio_exams: "doctor_id", clinical_notes: "doctor_id", prescriptions: "doctor_id", attachments: "created_by", consents: "created_by", messages: "sent_by", cash_closes: "closed_by", doctor_payouts: "created_by", purchase_orders: "created_by", stock_requests: "requested_by", tooth_conditions: "recorded_by" };
       if (BY[t]) r[BY[t]] ??= meUser().id;
+      if (t === "implant_records") { r.token ||= token(); r.doctor_id ??= meUser().id; r.placed_at ||= nowIso().slice(0, 10); }
       if (t === "purchase_orders" && !r.number) r.number = (db.purchase_orders || []).reduce((m, x) => Math.max(m, x.number || 0), 0) + 1;
       checkWrite(t, r, "insert");
       (db[t] ||= []).push(r); audit(t, "INSERT", null, t === "attachments" ? { ...clone(r), data: "" } : clone(r));
@@ -299,6 +302,21 @@
         if (t.status === "in_chair") t.seated_at = a.starts_at;
       }
       if (!db.clinic.checkin_code) { db.clinic.checkin_code = "demo"; changed = true; }
+      // demo: a few patients cancelled their next visit mid-treatment, so the revenue radar has something to find
+      if (!db._radarDemo) {
+        db._radarDemo = true; changed = true;
+        const later = db.appointments.filter((a) => a.item_id && new Date(a.starts_at) > UI.addDays(new Date(), 2) && ["scheduled", "confirmed"].includes(a.status));
+        later.filter((_, n) => n % 3 === 0).slice(0, 7).forEach((a) => (a.status = "cancelled"));
+      }
+      // demo: every implant treatment already started has its passport entry
+      const impProc = new Set(db.procedures.filter((p) => p.code === "IMPLANT").map((p) => p.id));
+      db.implant_records ||= [];
+      db.treatment_items.filter((i) => impProc.has(i.procedure_id) && i.sessions_done > 0 && !db.implant_records.some((r) => r.item_id === i.id)).forEach((i, n) => {
+        const b = [["Dentis", "SQ"], ["Mono Implant", "Mono"], ["Dentis", "OneQ-SL"]][n % 3];
+        db.implant_records.push({ id: uid(), clinic_id: db.clinic.id, patient_id: i.patient_id, item_id: i.id, tooth: i.tooth, brand: b[0], system: b[1], diameter: [4.0, 4.5, 3.7][n % 3], length: [10, 11.5, 8.5][n % 3],
+          lot: "L" + (240000 + n * 137).toString(), ref: "", torque: 35, notes: "", doctor_id: i.doctor_id, placed_at: (i.created_at || nowIso()).slice(0, 10), token: token(), created_at: i.created_at || nowIso() });
+        changed = true;
+      });
       if (changed) save(false);
     }
     ensureTickets();
@@ -337,6 +355,12 @@
       async rate(tok, stars, note) { load(); const t = ticketFor(tok); if (!t || t.status !== "done") return false; t.rating = Math.max(1, Math.min(5, stars | 0)); t.feedback = String(note || "").slice(0, 500); save(true, "queue_tickets"); return true; },
       async leave(tok) { load(); const t = ticketFor(tok); if (t && ["waiting", "called"].includes(t.status)) { t.status = "left"; save(true, "queue_tickets"); } return true; },
       vapid: () => "",
+      async implant(tok) {
+        load(); const r = (db.implant_records || []).find((x) => x.token === tok && typeof tok === "string" && tok.length >= 16); if (!r) return null;
+        const p = db.patients.find((x) => x.id === r.patient_id);
+        return { brand: r.brand, system: r.system, diameter: r.diameter, length: r.length, lot: r.lot, tooth: r.tooth, placed_at: r.placed_at, clinic: db.clinic.name,
+          doctor: db.users.find((u) => u.id === r.doctor_id)?.full_name || "", patient: String(p?.full_name || "").split(/\s+/)[0] };
+      },
     };
 
     const api = {

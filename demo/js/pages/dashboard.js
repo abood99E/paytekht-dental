@@ -21,6 +21,7 @@
       ]);
       const P = Object.fromEntries(patients.map((p) => [p.id, p]));
       const npCard = Pages.nextPatientCard ? await Pages.nextPatientCard().catch(() => "") : "";
+      const rrTile = Pages.radarTile ? await Pages.radarTile().catch(() => "") : "";
       const mine = App.isDoctor && !App.can("appt.all");
       const shown = mine ? appts.filter((a) => a.doctor_id === App.uid) : appts;
       const live = shown.filter((a) => !["cancelled"].includes(a.status));
@@ -57,6 +58,7 @@
         `${UI.dateLong(new Date())} · ${esc(App.clinic.name)}`) + `
         ${npCard}
         <div class="kpis">${kpis.map(([t, v, s, ic, href, tone]) => `<${href ? `a href="#${href}"` : "div"} class="kpi ${tone || ""}"><div class="kpi-ic">${icon(ic)}</div><div><span>${t}</span><b class="num">${v}</b><small>${esc(s)}</small></div></${href ? "a" : "div"}>`).join("")}</div>
+        ${rrTile}
         <div class="dash-grid">
           <section class="card span2">
             <header class="card-head"><h2>${mine ? L("مواعيدي اليوم", "My day") : L("طابور اليوم", "Today's queue")}</h2><a class="link" href="#/calendar">${L("الجدول الكامل", "Full schedule")} ${icon(UI.lang === "en" ? "chevR" : "chevL")}</a></header>

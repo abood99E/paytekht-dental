@@ -81,6 +81,7 @@
     procedures: [["*"], ["settings.clinic"], ["settings.clinic"]],
     patients: [["patient.view"], ["patient.write"], ["patient.delete"]],
     appointments: [["appt.view"], ["appt.write"], ["appt.delete"]],
+    implant_records: [["clinical.view", "billing.view"], ["clinical.write", "clinical.session"], ["clinical.write"]],
     queue_tickets: [["appt.view", "clinical.session"], ["appt.write", "clinical.session"], ["appt.delete"]],
     tooth_conditions: [["clinical.view"], ["clinical.write"], ["clinical.write"]],
     treatment_plans: [["clinical.view", "billing.view"], ["clinical.write"], ["clinical.write"]],

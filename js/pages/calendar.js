@@ -68,7 +68,8 @@
         ${canEdit ? `<button class="btn ghost" data-edit>${icon("edit")}${L("تعديل", "Edit")}</button>` : ""}
         ${App.writable() && App.isDoctor && a.status !== "done" ? `<button class="btn primary" data-start>${icon("play")}${L("بدء الجلسة", "Start session")}</button>` : ""}`,
     });
-    on(md.el, "click", "[data-set]", async (e, b) => { try { await DB.update("appointments", a.id, { status: b.dataset.set }); md.close(); UI.toast(L("تم التحديث", "Updated")); reload && reload(); } catch (x) { UI.fail(x); } });
+    on(md.el, "click", "[data-set]", async (e, b) => { try { await DB.update("appointments", a.id, { status: b.dataset.set }); md.close(); UI.toast(L("تم التحديث", "Updated")); reload && reload();
+      if (["cancelled", "no_show"].includes(b.dataset.set) && Pages.fillGap) Pages.fillGap(a); } catch (x) { UI.fail(x); } });
     md.$("[data-edit]")?.addEventListener("click", () => { md.close(); Pages.apptForm(a, reload); });
     md.$("[data-start]")?.addEventListener("click", () => { md.close(); Pages.sessionFlow({ appointment: a, onDone: reload }); });
   }

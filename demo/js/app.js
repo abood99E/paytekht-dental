@@ -54,6 +54,8 @@
     // patient's phone after scanning the clinic QR — public page, no sign-in
     const q = location.hash.match(/^#\/q\/([^/?]+)/);
     if (q && Pages.checkin) return Pages.checkin(decodeURIComponent(q[1]));
+    const v = location.hash.match(/^#\/v\/([a-f0-9]{16,})/);          // implant passport check, also public
+    if (v && Pages.verifyImplant) return Pages.verifyImplant(v[1]);
     let me = null;
     try { me = await DB.me(); } catch (e) { console.warn(e); }
     if (!me) return showAuth("login");
@@ -145,6 +147,7 @@
     { id: "calendar", icon: "calendar", ar: "المواعيد", en: "Appointments", show: () => App.can("patient.view") },
     { id: "queue", icon: "bell", ar: "قاعة الانتظار", en: "Waiting room", show: () => !!App.clinic && (App.can("appt.view") || App.can("clinical.session")) },
     { id: "patients", icon: "users", ar: "المرضى", en: "Patients", show: () => App.can("patient.view") },
+    { id: "opportunities", icon: "chart", ar: "رادار الإيرادات", en: "Revenue radar", show: () => !!App.clinic && (App.can("reports.all") || App.can("billing.view")) },
     { id: "messages", icon: "message", ar: "الرسائل والتذكير", en: "Messages & reminders", show: () => App.can("messages.view") && !!Pages.messages },
     { id: "labs", icon: "flask", ar: "المختبر", en: "Lab orders", show: () => App.can("labs.view") },
     { id: "inventory", icon: "box", ar: "المخازن", en: "Inventory", show: () => App.can("inventory.view") },
