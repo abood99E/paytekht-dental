@@ -15,6 +15,16 @@
   };
 
   /* --- after-care instructions (catalog POSTOP) → WhatsApp --- */
+  // quiet confirmation strip for the doctor view: one optional action, gone by itself in 7s
+  function doneBar(patient, proc, msg) {
+    document.querySelector(".done-bar")?.remove();
+    const set = proc && Object.values(window.PTD_CATALOG.POSTOP).find((g) => g.codes.includes(proc.code));
+    const el = document.createElement("div"); el.className = "done-bar";
+    el.innerHTML = `<span>${icon("check")}${esc(msg)}</span>${set && patient.phone ? `<button class="btn sm">${icon("whatsapp")}${L("ابعث التعليمات", "Send after-care")}</button>` : ""}`;
+    document.body.appendChild(el);
+    const t = setTimeout(() => el.remove(), 7000);
+    el.querySelector("button")?.addEventListener("click", () => { clearTimeout(t); el.remove(); Pages.postOp(patient, proc, () => {}); });
+  }
   Pages.postOp = (patient, proc, then) => {
     const set = Object.values(window.PTD_CATALOG.POSTOP).find((g) => proc && g.codes.includes(proc.code));
     if (!set || !patient) return false;
@@ -39,9 +49,11 @@
   /* --- the appointment isn't linked: pick an open treatment, or add a procedure now --- */
   async function chooseItem({ appointment, patient, onDone }) {
     const [items, plans] = await Promise.all([DB.list("treatment_items", { eq: { patient_id: patient.id }, order: "created_at" }), DB.list("treatment_plans", { eq: { patient_id: patient.id } })]);
-    const open = items.filter((i) => ["planned", "in_progress"].includes(i.status) && plans.find((p) => p.id === i.plan_id && p.status !== "cancelled"))
+    let open = items.filter((i) => ["planned", "in_progress"].includes(i.status) && plans.find((p) => p.id === i.plan_id && p.status !== "cancelled"))
       .sort((a, b) => (b.doctor_id === App.uid) - (a.doctor_id === App.uid) || (b.status === "in_progress") - (a.status === "in_progress"));
     // the doctor is mid-way through exactly one treatment on this patient → that's today's work
+    const others = open.filter((i) => !canWork(i));
+    open = open.filter(canWork);
     const going = open.filter((i) => i.status === "in_progress" && i.doctor_id === App.uid);
     if (App.focus && going.length === 1) { if (appointment) DB.update("appointments", appointment.id, { item_id: going[0].id }).catch(() => {}); return sessionForm({ appointment, item: going[0], patient, onDone }); }
     const md = UI.modal({
@@ -49,6 +61,7 @@
       body: `${alertHTML(patient)}
         ${open.length ? `<div class="sub-head">${L("على أي علاج تشتغل اليوم؟", "Which treatment today?")}</div>
           <div class="pick-list">${open.map((i) => `<button class="pick" data-item="${i.id}"><b>${esc(D().itemName(i))}</b><span>${D().toothLabel(i)} · ${L("الجلسة", "session")} ${i.sessions_done + 1}/${i.sessions_total} · ${esc(App.profile(i.doctor_id)?.full_name || "")}</span>${plans.find((p) => p.id === i.plan_id)?.status === "proposed" ? `<em class="pick-note">${L("الخطة بعدها ما انقبلت", "plan not accepted yet")}</em>` : ""}</button>`).join("")}</div>` : `<p class="muted">${L("المريض ما عنده علاجات مفتوحة.", "No open treatments for this patient.")}</p>`}
+        ${others.length ? `<p class="muted sm">${L("علاجات عند أطباء آخرين", "With other doctors")}: ${others.map((i) => `${esc(D().itemName(i))} (${esc(App.profile(i.doctor_id)?.full_name || "")})`).join("، ")}</p>` : ""}
         <details class="new-proc" ${open.length ? "" : "open"}><summary>${icon("plus")}${L("إجراء جديد غير موجود بالخطة", "A procedure not in the plan")}</summary>
         <div class="form-grid">
           ${UI.field(L("الإجراء", "Procedure"), `<select class="input" id="np">${App.ref.procedures.filter((p) => p.is_active).map((p) => `<option value="${p.id}">${esc(D().procName(p))} — ${money(p.price)}</option>`).join("")}</select>`)}
@@ -76,7 +89,9 @@
   const alertHTML = (p) => { const a = D().medicalAlerts(p); return a.length ? `<div class="alert-box">${icon("alert")}<div><b>${L("تنبيه طبي", "Medical alert")}</b><span>${esc(a.join(" · "))}${p.medications ? " · " + esc(p.medications) : ""}</span></div></div>` : ""; };
 
   /* --- the session itself --- */
+  const canWork = (i) => !i.doctor_id || i.doctor_id === App.uid || App.can("clinical.others");
   async function sessionForm({ appointment, item, patient, onDone }) {
+    if (!canWork(item)) return UI.toast(`${L("هذا العلاج عند", "This treatment belongs to")} ${App.profile(item.doctor_id)?.full_name || L("طبيب آخر", "another doctor")}`, "err");
     const proc = App.proc(item.procedure_id);
     const sessionNo = Math.min(item.sessions_done + 1, item.sessions_total);
     const proto = proc?.protocol?.[sessionNo - 1] || proc?.protocol?.[proc.protocol.length - 1];
@@ -158,13 +173,17 @@
             duration_min: proc?.duration_min || 30, item_id: item.id, reason: `${item.name} (${L("جلسة", "session")} ${sessionNo + 1}/${item.sessions_total})` });
         }
         md.close();
-        UI.toast(r.done ? L("تم إنهاء العلاج وتحديث مخطط الأسنان", "Treatment complete — chart updated") : L(`تم تسجيل الجلسة ${sessionNo}`, `Session ${sessionNo} recorded`));
+        if (!App.focus) UI.toast(r.done ? L("تم إنهاء العلاج وتحديث مخطط الأسنان", "Treatment complete — chart updated") : L(`تم تسجيل الجلسة ${sessionNo}`, `Session ${sessionNo} recorded`));
         const pay = () => { if (r.done && App.can("payment.write")) Pages.paymentForm({ patient_id: patient.id }, onDone); };   // nudge: what this patient still owes
         // after-care for this procedure, ready to send on WhatsApp in one tap
         // implants: issue the Implant Passport (brand, size, LOT) right after the surgery session
         const needPassport = proc?.code === "IMPLANT" && sessionNo === 1 && Pages.implantForm && !(await DB.list("implant_records", { eq: { item_id: item.id } }).catch(() => [])).length;
         const next = needPassport ? () => Pages.implantForm(patient, item, () => {}) : pay;
-        if (!Pages.postOp(patient, proc, next)) setTimeout(next, 300);
+        if (App.focus) {
+          // doctor view: nothing pops up. Payment is the reception's job; after-care is an optional tap on a bar that fades away.
+          if (needPassport) Pages.implantForm(patient, item, () => {});
+          else doneBar(patient, proc, r.done ? L("خلص العلاج", "Treatment complete") : L(`انحفظت الجلسة ${sessionNo}`, `Session ${sessionNo} saved`));
+        } else if (!Pages.postOp(patient, proc, next)) setTimeout(next, 300);
         onDone && onDone();
       } catch (x) { btn.disabled = false; UI.fail(x); }
     });

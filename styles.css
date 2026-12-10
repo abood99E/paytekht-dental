@@ -1082,3 +1082,9 @@ form{display:grid;gap:12px}
 .new-proc>summary{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--text-2);font-weight:600;list-style:none;margin-bottom:10px}
 .new-proc .btn{margin-top:10px}
 .pick-note{font-style:normal;font-size:12px;color:var(--text-3)}
+.done-bar{position:fixed;inset-inline:0;bottom:24px;margin:auto;width:max-content;max-width:calc(100vw - 32px);z-index:90;display:flex;align-items:center;gap:14px;padding:10px 10px 10px 18px;border-radius:16px;background:#14203f;color:#fff;box-shadow:0 18px 40px -12px rgba(0,0,0,.45);font-weight:600;animation:dbIn .25s ease}
+.done-bar span{display:flex;align-items:center;gap:8px}
+.done-bar span .ic{color:#4ade80}
+.done-bar .btn{background:#fff;color:#14203f;border:0}
+@keyframes dbIn{from{transform:translateY(20px);opacity:0}}
+@media (max-width:700px){.done-bar{bottom:84px}}
