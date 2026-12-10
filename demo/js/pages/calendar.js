@@ -172,7 +172,7 @@
   /* ---------- calendar page ---------- */
   route("/calendar", async (_, q) => {
     if (q.date) state.date = UI.startOfDay(new Date(q.date));
-    if (state.doctor === null) state.doctor = App.isDoctor && !App.can("appt.all") ? App.uid : "all";
+    if (state.doctor === null) state.doctor = App.isDoctor && (App.focus || !App.can("appt.all")) ? App.uid : "all";
     const m = App.mount(`<div id="cal"></div>`);
     const render = async () => {
       const s = App.clinic.settings || {}, open = toMin(s.open || "10:00"), close = toMin(s.close || "22:00"), slot = Number(s.slot) || 15;

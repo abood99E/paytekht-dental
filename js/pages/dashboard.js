@@ -4,6 +4,7 @@
   const D = () => window.Domain;
 
   route("/dashboard", async () => {
+    if (App.focus && Pages.doctorToday) { const fm = App.mount(UI.skeleton(4)); return Pages.doctorToday(fm); }
     const m = App.mount(App.header(L("الرئيسية", "Dashboard"), UI.dateLong(new Date())) + UI.skeleton(6));
     const load = async () => {
       const today0 = UI.startOfDay(new Date()), tomorrow0 = UI.addDays(today0, 1), month0 = UI.addDays(today0, -29);

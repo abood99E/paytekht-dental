@@ -117,7 +117,7 @@
     ["sessions", "history", "الجلسات", "Sessions"], ["billing", "wallet", "الحساب", "Billing"], ["lab", "flask", "المختبر", "Lab"],
   ];
     route("/patients/:id/:tab", (p) => patientPage(p.id, p.tab));
-  route("/patients/:id", (p) => patientPage(p.id, App.isDoctor && !App.can("appt.all") ? "chart" : "overview"));
+  route("/patients/:id", (p) => patientPage(p.id, App.isDoctor && (App.focus || !App.can("appt.all")) ? "chart" : "overview"));
 
   async function patientPage(id, tab) {
     const m = App.mount(UI.skeleton(6));
@@ -139,7 +139,7 @@
       const { p, led, appts } = S;
       const alerts = D().medicalAlerts(p);
       const next = appts.filter((a) => new Date(a.starts_at) > new Date() && !["cancelled", "no_show"].includes(a.status)).pop();
-      const tabs = TABS.filter(([k]) => (k !== "billing" || App.can("billing.view")) && (k !== "lab" || App.can("labs.view")));
+      const tabs = TABS.filter(([k]) => (k !== "billing" || (App.can("billing.view") && !App.focus)) && (k !== "lab" || App.can("labs.view")) && (k !== "plans" || !App.focus));
       const w = App.writable();
       m.innerHTML = `
         <div class="pt-head">
@@ -158,7 +158,7 @@
           </div>
           ${alerts.length ? `<div class="alert-box">${icon("alert")}<div><b>${L("تنبيه طبي — راجع قبل أي إجراء", "Medical alert — review before any procedure")}</b><span>${esc(alerts.join(" · "))}${p.medications ? ` · ${L("أدوية", "Meds")}: ${esc(p.medications)}` : ""}</span></div></div>` : ""}
           <div class="pt-stats">
-            ${App.can("billing.view") ? `<div class="${led.balance > 0 ? "bad" : ""}"><span>${L("المتبقي عليه", "Balance due")}</span><b class="num">${money(led.balance)}</b></div><div><span>${L("المدفوع", "Paid")}</span><b class="num">${money(led.paid)}</b></div>` : ""}
+            ${App.can("billing.view") && !App.focus ? `<div class="${led.balance > 0 ? "bad" : ""}"><span>${L("المتبقي عليه", "Balance due")}</span><b class="num">${money(led.balance)}</b></div><div><span>${L("المدفوع", "Paid")}</span><b class="num">${money(led.paid)}</b></div>` : ""}
             <div><span>${L("خطط العلاج", "Plans")}</span><b class="num">${S.plans.filter((x) => x.status !== "cancelled").length}</b></div>
             <div><span>${L("الجلسات", "Sessions")}</span><b class="num">${S.visits.length}</b></div>
             <div><span>${L("الموعد القادم", "Next visit")}</span><b>${next ? `${UI.dateShort(next.starts_at)} · ${UI.time12(next.starts_at)}` : "—"}</b></div>

@@ -11,6 +11,13 @@
     get uid() { return this.me?.user?.id; },
     isDoctorProfile: (p) => !!p && p.is_active !== false && (p.role === "doctor" || p.is_doctor),
     get isDoctor() { return this.isDoctorProfile(this.me?.profile); },
+    // Doctor view: a calm, 3-item interface (today · appointments · patients). Default for the doctor role; any doctor can switch.
+    get focus() {
+      if (!this.isDoctor || !this.clinic) return false;
+      let v = null; try { v = localStorage.getItem("ptd-ui-" + this.uid); } catch {}
+      return v ? v === "focus" : this.role === "doctor";
+    },
+    setFocus(on) { try { localStorage.setItem("ptd-ui-" + this.uid, on ? "focus" : "full"); } catch {} },
     doctors() { return this.ref.profiles.filter((p) => this.isDoctorProfile(p)); },
     profile(id) { return this.ref.profiles.find((p) => p.id === id); },
     proc(id) { return this.ref.procedures.find((p) => p.id === id); },
@@ -156,6 +163,8 @@
     { id: "settings", icon: "settings", ar: "الإعدادات", en: "Settings", show: () => !!App.clinic },
     { id: "platform", icon: "building", ar: "إدارة بايتخت", en: "Paytekht admin", show: () => App.me?.platform && !DB.demo },
   ];
+  // the doctor view keeps only these, renamed for the doctor
+  const FOCUS = { dashboard: ["يومي", "My day"], calendar: ["مواعيدي", "My appointments"], patients: ["المرضى", "Patients"] };
   let unsub = null;
   function startShell() {
     $("#auth").classList.add("hidden");
@@ -173,7 +182,8 @@
       <aside class="side" id="side">
         <div class="side-brand"><img src="assets/logo.png" alt="Paytekht"><span>Dental</span></div>
         <div class="side-clinic"><b>${esc(c?.name || L("لوحة بايتخت", "Paytekht console"))}</b>${c ? `<span>${esc(App.roleName(p.role))}</span>` : ""}</div>
-        <nav class="side-nav" id="side-nav">${NAV.filter((n) => n.show()).map((n) => `<a href="#/${n.id}" data-nav="${n.id}">${icon(n.icon)}<span>${L(n.ar, n.en)}</span></a>`).join("")}</nav>
+        <nav class="side-nav" id="side-nav">${NAV.filter((n) => n.show() && (!App.focus || FOCUS[n.id])).map((n) => { const f = App.focus && FOCUS[n.id]; return `<a href="#/${n.id}" data-nav="${n.id}">${icon(n.icon)}<span>${f ? L(f[0], f[1]) : L(n.ar, n.en)}</span></a>`; }).join("")}</nav>
+        ${App.isDoctor && App.clinic ? `<button class="mode-switch" data-act="mode">${icon(App.focus ? "menu" : "tooth")}<span>${App.focus ? L("عرض كل الأقسام", "Show all sections") : L("واجهة الطبيب المبسطة", "Simple doctor view")}</span></button>` : ""}
         <div class="side-foot">
           <div class="me">${UI.avatar(p.full_name || App.me.user.email, p.color)}<div><b>${esc(p.full_name || App.me.user.email)}</b><span class="ltr">${esc(App.me.user.email)}</span></div></div>
           <div class="side-tools">
@@ -204,7 +214,7 @@
         ${DB.demo ? `<div class="demo-ribbon">${L("نسخة تجريبية — البيانات وهمية ومحفوظة على هذا الجهاز", "Demo — sample data stored on this device")}</div>` : ""}
         <main id="main" class="main" tabindex="-1"></main>
       </div>
-      <nav class="tabbar only-mobile" id="tabbar">${NAV.filter((n) => n.show()).slice(0, 4).map((n) => `<a href="#/${n.id}" data-nav="${n.id}">${icon(n.icon)}<span>${L(n.ar, n.en)}</span></a>`).join("")}
+      <nav class="tabbar only-mobile" id="tabbar">${NAV.filter((n) => n.show() && (!App.focus || FOCUS[n.id])).slice(0, 4).map((n) => { const f = App.focus && FOCUS[n.id]; return `<a href="#/${n.id}" data-nav="${n.id}">${icon(n.icon)}<span>${f ? L(f[0], f[1]) : L(n.ar, n.en)}</span></a>`; }).join("")}
         <button data-act="menu">${icon("menu")}<span>${L("المزيد", "More")}</span></button></nav>`;
     wireShell();
   }
@@ -218,6 +228,7 @@
     on(sh, "click", "[data-act]", async (e, b) => {
       const a = b.dataset.act;
       if (a === "lang") { renderShell(); UI.dispatch(); }
+      if (a === "mode") { App.setFocus(!App.focus); renderShell(); if (App.focus && !/^#\/(dashboard|calendar|patients)/.test(location.hash)) location.hash = "#/dashboard"; else UI.dispatch(); }
       if (a === "theme") { UI.applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); renderShell(); UI.dispatch(); }
       if (a === "logout") { if (unsub) unsub(); await DB.auth.signOut(); App.me = null; location.hash = ""; showAuth("login"); }
       if (a === "menu") $("#side").classList.toggle("open"), $("#side-scrim").classList.toggle("open");
